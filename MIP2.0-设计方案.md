@@ -1,3 +1,173 @@
+# mip 组件化方案
+
+mip 组件化方案就是 vue 2.x 的方案，我们对 vue 做一些适应于 MIP 解决方案的改造处理，组件化方案主要包含以下几个部分：
+
+- 双向数据绑定
+- 生命周期
+- 模版
+- slot 机制 + 兼容 mip 1.0 的默认 slot 机制
+- props 机制
+- 事件机制
+- 封装基础组件
+- 根据 CDN 缓存内容进行组件反解机制
+
+其中，模版语法，生命周期、双向数据绑定原理等内容都和 vue 保持一致。
+
+我们重点需要关注几点内容：
+
+## 新增 asyncData/syncData 生命周期支持
+
+asyncData 生命周期中主要是处理异步请求数据，这部分的数据对应的内容不会在非浏览器环境下（通常指的是 spider）执行。
+syncData 和 created 生命周期一致，处理需要直出的数据对应的内容，这个在非浏览器环境中也会执行。
+
+**需要对当前执行环境进行判断**
+
+## 支持 spider 环境的「SSR」
+
+当在 spider 环境执行 MIP 2.0 runtime 的时候，为了 SEO 和性能需要，要确保能够渲染出一份内容直接存储到 MIP CDN，然后在搜索结果页中可以被展现。
+
+原理是：在 spider 环境下，不会执行 `asyncData` 的生命周期，只会执行 `syncData` 的生命周期，这样开发者可以决定哪些内容是可以直接被搜索引擎索引并缓存的。
+
+这里面需要注意的是，需要确保每个依赖的组件都会被渲染完成，类似 VUE 的 SSR 功能。
+
+## 组件反解机制
+
+当在搜索结果页中展现了 MIP CDN 的内容之后，其实有两个问题：
+
+- 如何能保证这些内容能够正确的绑定上事件？
+- 如何能保证在后续的交互中，能够正确的通过数据驱动来达到 view 的变化？
+
+这时候，需要有个步骤将 MIP CDN 中在搜索结果页展现的内容进行组件反解，在 MIP CDN 中的页面中是以下形式：
+
+```html
+<!-- 一堆 html -->
+<mip-a>
+    <mip-data>
+        <script type="application/json">
+            {
+                "name": "MIP",
+                "flag": true,
+                "desc1": "一个吊炸天的东西",
+                "desc2": "一个垃圾东西"
+            }
+        </script>
+    </mip-data>
+    <p>MIP</p>
+    <span>一个吊炸天的东西</span>
+</mip-a>
+<!-- 一堆 html -->
+```
+
+而对应的 MIP 组件模块应该是如下：
+
+```html
+<!-- mip-a.vue -->
+<template>
+    <mip-a>
+        <p @click="clickMe">{{ name }}</p>
+        <span v-if="flag">{{ desc1 }}</span>
+        <span v-else>{{ desc2 }}</span>
+    </mip-a>
+</template>
+<script>
+export default {
+    // ...
+    syncData() {
+        let data = {
+            "name": "MIP",
+            "flag": true,
+            "desc1": "一个吊炸天的东西",
+            "desc2": "一个垃圾东西"
+        };
+        this.data = data;
+    },
+
+    method: {
+        clickMe() {
+            // ...
+        }
+    }
+}
+</script>
+```
+
+组件反解解决方案：
+
+？？
+
+## 兼容 MIP 1.0 的默认 slot 机制
+
+比如现在开发这页面中的 `mip-a` 组件的结构是如下所示：
+
+```html
+<mip-b>
+    <div class="div1"></div>
+    <span class="span1"></span>
+</mip-b>
+```
+
+那么在页面中真正的 html 则是（在 runtime 运行之前，需要先对这类的 mip 标签做一次适配工作）：
+
+```html
+<mip-b>
+    <slot name="after">
+        <div class="div1"></div>
+        <span class="span1"></span>
+    </slot>
+</mip-b>
+```
+
+对应的真正的 `mip-b` 的组件模版为：
+
+```html
+<template>
+    <mip-b>
+        <slot name="before"></slot>
+        <div class="content">这里是组件默认的内容</div>
+        <slot name="after"></slot>
+    </mip-b>
+</template>
+<script>
+    // ...
+</script>
+```
+
+## 提供组件安全沙盒环境
+
+MIP 2.0 组件需要控在制组件中使用危险的全局变量的操作，比如 `window`, `document` 等，MIP 需要提供一个模块来专门提供给组件自动注入并使用（借助于 loader 来解决）。
+
+```html
+<template></template>
+<script>
+/* -------------- loader 注入内容 ---------------- */
+import sandbox from './sandbox';
+var window = sandbox.window;
+var setTimeout = sandbox.setTimeout;
+// ...
+/* ---------------------------------------------- */
+
+setTimeout(() => {
+    // ...
+});
+
+</script>
+```
+
+`sandbox` 具体的实现细节需要由 MIP runtime 给出 sandbox 模块。
+
+## 封装基础组件
+
+- transition
+- mip-image
+- mip-text
+- ...
+
+## MIP 插件化
+
+实现和 Vue 一样的插件化机制。
+
+我们的产出为 `mip.js`，并发布 npm 包，构建结果为 umd
+ 
 # mip-router 设计方案
 
 mip-router 用来处理多个 MIP 页面间的跳转，主要功能包括：
