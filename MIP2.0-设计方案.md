@@ -97,7 +97,7 @@ export default {
 
 ## 兼容 MIP 1.0 的默认 slot 机制
 
-比如现在开发这页面中的 `mip-a` 组件的结构是如下所示：
+比如现在线上的页面中的 `<mip-b>` 组件的结构是如下所示：
 
 ```html
 <mip-b>
@@ -106,7 +106,7 @@ export default {
 </mip-b>
 ```
 
-那么在页面中真正的 html 则是（在 runtime 运行之前，需要先对这类的 mip 标签做一次适配工作）：
+那么在页面中真正的 `<mip-b>` 组件的 html 则是（在 runtime 运行之前，需要先对这类的 mip 标签做一次适配工作）：
 
 ```html
 <mip-b>
@@ -117,9 +117,10 @@ export default {
 </mip-b>
 ```
 
-对应的真正的 `mip-b` 的组件模版为：
+对应的 `<mip-b>` 的组件 vue 模版为：
 
 ```html
+<!-- mip-b.vue -->
 <template>
     <mip-b>
         <slot name="before"></slot>
