@@ -28,7 +28,16 @@ syncData 和 created 生命周期一致，处理需要直出的数据对应的�
 
 原理是：在 spider 环境下，不会执行 `asyncData` 的生命周期，只会执行 `syncData` 的生命周期，这样开发者可以决定哪些内容是可以直接被搜索引擎索引并缓存的。
 
-这里面需要注意的是，需要确保每个依赖的组件都会被渲染完成，类似 VUE 的 SSR 功能。
+这里面需要注意的是，需要确保每个依赖的组件都会被渲染完成，类似 VUE 的 SSR 功能，也就是 MIP 2.0 组件在 spider 环境中渲染出来的内容类似如下:
+
+```html
+<!-- 一堆 html -->
+<mip-a data-a-88c22c74>
+    <p data-a-23nm3484>MIP</p>
+    <span data-a-3ynmjf633>一个吊炸天的东西</span>
+</mip-a>
+<!-- 一堆 html -->
+```
 
 ## 组件反解机制
 
@@ -41,19 +50,9 @@ syncData 和 created 生命周期一致，处理需要直出的数据对应的�
 
 ```html
 <!-- 一堆 html -->
-<mip-a>
-    <mip-data>
-        <script type="application/json">
-            {
-                "name": "MIP",
-                "flag": true,
-                "desc1": "一个吊炸天的东西",
-                "desc2": "一个垃圾东西"
-            }
-        </script>
-    </mip-data>
-    <p>MIP</p>
-    <span>一个吊炸天的东西</span>
+<mip-a data-a-88c22c74>
+    <p data-a-23nm3484>MIP</p>
+    <span data-a-3ynmjf633>一个吊炸天的东西</span>
 </mip-a>
 <!-- 一堆 html -->
 ```
@@ -93,7 +92,7 @@ export default {
 
 组件反解解决方案：
 
-？？
+**参照 VUE SSR 方案进行 MIP CDN 内容到 MIP 组件 client 端渲染的反解绑定事件的操作（这里需要深入了解一下 VUE SSR 机制）。**
 
 ## 兼容 MIP 1.0 的默认 slot 机制
 
@@ -142,8 +141,8 @@ MIP 2.0 组件需要控在制组件中使用危险的全局变量的操作，比
 <script>
 /* -------------- loader 注入内容 ---------------- */
 import sandbox from './sandbox';
-var window = sandbox.window;
-var setTimeout = sandbox.setTimeout;
+let window = sandbox.window;
+let setTimeout = sandbox.setTimeout;
 // ...
 /* ---------------------------------------------- */
 
@@ -167,8 +166,11 @@ setTimeout(() => {
 
 实现和 Vue 一样的插件化机制。
 
-我们的产出为 `mip.js`，并发布 npm 包，构建结果为 umd
- 
+
+## 组件化方案的产出
+
+产出为 `umd` 模块
+
 # mip-router 设计方案
 
 mip-router 用来处理多个 MIP 页面间的跳转，主要功能包括：
