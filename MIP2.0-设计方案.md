@@ -15,10 +15,173 @@ mip 组件化方案就是 vue 2.x 的方案，我们对 vue 做一些适应于 M
 
 我们重点需要关注几点内容：
 
+## 组件数据传入的机制
+
+当在 html 页面中以自定义元素的方式引用组件的时候，需要考虑到直出数据的传入问题，在这里有两种方式：
+
+### props 传值的方式
+
+```html
+<mip-img :src="'https://xxx.xxx.com/xxx.jpg'" :width="100" :height="100" />
+<mip-img src="https://xxx.xxx.com/xxx.jpg" width="100" height="100" />
+```
+
+### `<script>` 的方式
+
+```html
+<mip-a>
+    <script type="application/json">
+        {
+            // 这里的 json 数据都是服务端直出的
+            "name": "xxx"
+        }
+    </script>
+    <div class="div1">balabala</div>
+</mip-a>
+```
+
+## 兼容 MIP 1.0 的默认 slot 机制
+
+比如现在浏览器的 mip 页面中的 `<mip-b>` 标签的结构是如下所示：
+
+```html
+<mip-b>
+    <div class="div1"></div>
+    <span class="span1"></span>
+</mip-b>
+```
+
+那么在 mip 页面中真正的 `<mip-b>` 自定义标签的 HTML 则是（在 runtime 运行之前，需要先对这类的 mip 标签做一次适配工作）如下：
+
+```html
+<mip-b>
+    <div slot="after">
+        <div class="div1"></div>
+        <span class="span1"></span>
+    </div>
+</mip-b>
+```
+
+对应的 `<mip-b>` 的组件 vue 模版如下：
+
+```html
+<!-- mip-b.vue -->
+<template>
+    <mip-b>
+        <slot name="before"></slot>
+        <div class="content">这里是组件默认的内容</div>
+        <slot name="after"></slot>
+    </mip-b>
+</template>
+<script>
+    // ...
+</script>
+```
+
+所有的组件默认都有两个 `slot`, before 和 after。
+
+## HTML 模版语法机制
+
+在 html 的使用自定义标签中，不允许直接出现 vue 的模版语法，如果出现了，都当成正常 HTML 内容处理:
+
+```html
+<mip-b>
+    <script type="application/json">
+        {
+            "name": "xxx"
+        }
+    </script>
+    <div class="div1">{{ name }}</div>
+</mip-b>
+```
+
+这段 html 只会渲染成 `{{ name }}`，而不是 `xxx`。
+
+### mip-template
+
+如果需要在浏览器端的自定义标签中支持模版语法，需要借助 `mip-template` 标签，可以直接写 vue 模版语法，使用方式如下:
+
+```html
+<mip-template>
+    <script type="application/json">
+        {
+            "name": "xxx"
+        }
+    </script>
+    <div class="div1">{{ name }}</div>
+</mip-template>
+```
+
+这种方式适用于只是纯展现的场景，不适合有交互的情况。并且必须使用 `mip-template` 标签。
+
+### 兼容 1.0 的 `<template>` 标签
+
+为了兼容 mip 1.0 的展现场景，由于 1.0 版本中的 `<template type="mip-mustache">` 标签是基于 [mustache](https://github.com/janl/mustache.js/) 实现的，所以我们可以直接使用 mip 的 [`mip-mustache` 组件](https://c.mipcdn.com/static/v1/mip-mustache/mip-mustache.js)，`<template type="mip-mustache">` 只会在其他组件中被使用，例如被 `mip-list` 组件使用：
+
+```html
+<mip-list>
+    <script type="application/json">
+        {
+            "items": [
+                {
+                    "name": "jerry",
+                    "age": 21
+                }, {
+                    "name": "tom",
+                    "age": 22
+                }, {
+                    "name": "green",
+                    "age": 23
+                }
+            ]
+        }
+    </script>
+    <template type="mip-mustache">
+        <div>
+            <li>name: {{name}}</li>
+            <li>alias: {{age}}</li>
+        </div>
+    </template>
+</mip-list>
+```
+
+默认 `<template type="mip-mustache">` 标签为一个匿名的 `slot`，如有多个，需要标明具名的 `slot`。
+
+## 支持 HTML 事件处理
+
+```html
+<div on="tap:mip-list:more">点击加载更多</div>
+```
+
+为了兼容 1.0，需要提供这样的一种语法糖，用来在 HTML 标签中可以绑定事件，并使用组件的事件处理函数或者调用 MIP 自身的通用事件处理函数。
+
+## 兼容 1.0 的 `<mip-data>` 标签 和 `m-bind` 属性相关
+
+这部分可以完全直接使用 mip 1.0 关于 [mip-bind](https://c.mipcdn.com/static/v1/mip-bind/mip-bind.js) 的逻辑，相当于除了 2.0 组件化方案外，另外再提供一种双向绑定的机制。
+
+```html
+<!-- 变更样式 -->
+<style mip-custom>
+    [data-clicked=true] {
+        background: pink;
+    }
+</style>
+<mip-data>
+    <script type="application/json">
+        {
+            "clicked": false
+        }
+    </script>
+</mip-data>
+<span m-bind:data-clicked="clicked" on="tap:MIP.setData({clicked:!m.clicked})">来点我呀！</span>
+```
+
+了解 mip 1.0 这块的内容后，发现 1.0 的 `<mip-data>` 标签 和 `mip-bind` 属性相关只是适合做纯展现和简单交互的工作，复杂的工作还是要依赖 2.0 组件化机制。
+
 ## 新增 asyncData/syncData 生命周期支持
 
 asyncData 生命周期中主要是处理异步请求数据，这部分的数据对应的内容不会在非浏览器环境下（通常指的是 spider）执行。
-syncData 和 created 生命周期一致，处理需要直出的数据对应的内容，这个在非浏览器环境中也会执行。
+syncData 和 created 生命周期一致，处理需要直出（props 或者组件内的 `<script>` 中的）的数据以及对应内容，这个在非浏览器环境中也会执行。
 
 **需要对当前执行环境进行判断**
 
@@ -94,44 +257,6 @@ export default {
 
 **参照 VUE SSR 方案进行 MIP CDN 内容到 MIP 组件 client 端渲染的反解绑定事件的操作（这里需要深入了解一下 VUE SSR 机制）。**
 
-## 兼容 MIP 1.0 的默认 slot 机制
-
-比如现在线上的页面中的 `<mip-b>` 组件的结构是如下所示：
-
-```html
-<mip-b>
-    <div class="div1"></div>
-    <span class="span1"></span>
-</mip-b>
-```
-
-那么在页面中真正的 `<mip-b>` 组件的 html 则是（在 runtime 运行之前，需要先对这类的 mip 标签做一次适配工作）：
-
-```html
-<mip-b>
-    <slot name="after">
-        <div class="div1"></div>
-        <span class="span1"></span>
-    </slot>
-</mip-b>
-```
-
-对应的 `<mip-b>` 的组件 vue 模版为：
-
-```html
-<!-- mip-b.vue -->
-<template>
-    <mip-b>
-        <slot name="before"></slot>
-        <div class="content">这里是组件默认的内容</div>
-        <slot name="after"></slot>
-    </mip-b>
-</template>
-<script>
-    // ...
-</script>
-```
-
 ## 提供组件安全沙盒环境
 
 MIP 2.0 组件需要控在制组件中使用危险的全局变量的操作，比如 `window`, `document` 等，MIP 需要提供一个模块来专门提供给组件自动注入并使用（借助于 loader 来解决）。
@@ -165,7 +290,6 @@ setTimeout(() => {
 ## MIP 插件化
 
 实现和 Vue 一样的插件化机制。
-
 
 ## 组件化方案的产出
 
